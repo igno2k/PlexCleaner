@@ -141,6 +141,10 @@
     // With RemoveDuplicateTracks, an audio track flagged only as Default is not protected from removal as a duplicate
     // The Default flag is moved to the kept audio track of the same language
     "RemoveDuplicateDefaultAudioTracks": false,
+    // Remove audio tracks with any of these flags, the last audio track is always kept
+    // Valid values are Commentary, VisualImpaired, Descriptions, and HearingImpaired
+    // Flags are read from the track flags and the track titles, e.g. Commentary, Kommentar, Audio Description
+    "RemoveAudioTrackFlags": [],
     // Remove tags, titles, and attachments
     "RemoveTags": true,
     // Speedup re-processing by caching state in sidecar files

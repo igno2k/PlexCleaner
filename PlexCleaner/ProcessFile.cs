@@ -1297,7 +1297,11 @@ public class ProcessFile
     public bool RemoveUnwantedLanguageTracks(ref bool modified)
     {
         // Conditional
-        if (!Program.Config.ProcessOptions.RemoveUnwantedLanguageTracks)
+        if (
+            !Program.Config.ProcessOptions.RemoveUnwantedLanguageTracks
+            && Program.Config.ProcessOptions.ParseRemoveAudioTrackFlags()
+                == TrackProps.FlagsType.None
+        )
         {
             return true;
         }
@@ -1317,12 +1321,12 @@ public class ProcessFile
 
         // Detected: tracks with unwanted languages
         Log.Warning(
-            "Unwanted language tracks detected : Tracks: {Tracks} : {FileName}",
+            "Unwanted tracks detected : Tracks: {Tracks} : {FileName}",
             selectMediaProps.NotSelected.Count,
             FileInfo.FullName
         );
 
-        Log.Information("Removing unwanted language tracks : {FileName}", FileInfo.FullName);
+        Log.Information("Removing unwanted tracks : {FileName}", FileInfo.FullName);
         selectMediaProps.WriteLine("Keep", "Remove");
 
         // ReMux and only keep the selected tracks
@@ -3314,7 +3318,10 @@ public class ProcessFile
                 .Select(FindBestAudio),
         ];
 
-    public SelectMediaProps FindUnwantedLanguageTracks()
+    public SelectMediaProps FindUnwantedLanguageTracks() =>
+        FindUnwantedLanguageTracks(MkvMergeProps);
+
+    internal static SelectMediaProps FindUnwantedLanguageTracks(MediaProps mediaProps)
     {
         // Note that zxx, und, and the default language will always be added to Program.Config.ProcessOptions.KeepLanguages
 
@@ -3322,8 +3329,9 @@ public class ProcessFile
         // Select tracks with wanted languages, or the original language if set to keep
         // Selected is Keep
         // NotSelected is Remove
-        SelectMediaProps selectMediaProps = new(MkvMergeProps, item =>
-            Language.IsMatch(item.LanguageIetf, Program.Config.ProcessOptions.KeepLanguages)
+        SelectMediaProps selectMediaProps = new(mediaProps, item =>
+            !Program.Config.ProcessOptions.RemoveUnwantedLanguageTracks
+            || Language.IsMatch(item.LanguageIetf, Program.Config.ProcessOptions.KeepLanguages)
             || (
                 Program.Config.ProcessOptions.KeepOriginalLanguage
                 && item.Flags.HasFlag(TrackProps.FlagsType.Original)
@@ -3331,43 +3339,46 @@ public class ProcessFile
         );
 
         // Keep at least one video track if any
-        if (selectMediaProps.Selected.Video.Count == 0 && MkvMergeProps.Video.Count > 0)
+        if (selectMediaProps.Selected.Video.Count == 0 && mediaProps.Video.Count > 0)
         {
             // Use the first track
-            VideoProps videoProps = MkvMergeProps.Video.First();
+            VideoProps videoProps = mediaProps.Video.First();
             selectMediaProps.Move(videoProps, true);
             Log.Warning(
                 "No video track matching requested language : {Available} not in {Languages}, selecting {Selected} : {FileName}",
-                Language.GetLanguageList(MkvMergeProps.Video),
+                Language.GetLanguageList(mediaProps.Video),
                 Program.Config.ProcessOptions.KeepLanguages,
                 videoProps.LanguageIetf,
-                FileInfo.FullName
+                mediaProps.FileName
             );
         }
 
+        // Remove audio tracks with unwanted flags, but not all audio tracks
+        SelectFlaggedAudioTracks(selectMediaProps);
+
         // Keep at least one audio track if any
-        if (selectMediaProps.Selected.Audio.Count == 0 && MkvMergeProps.Audio.Count > 0)
+        if (selectMediaProps.Selected.Audio.Count == 0 && mediaProps.Audio.Count > 0)
         {
             // Use the preferred audio codec track from the unselected tracks
             AudioProps audioProps = FindPreferredAudio(selectMediaProps.NotSelected.Audio);
             selectMediaProps.Move(audioProps, true);
             Log.Warning(
                 "No audio track matching requested language : {Available} not in {Languages}, selecting {Selected} : {FileName}",
-                Language.GetLanguageList(MkvMergeProps.Audio),
+                Language.GetLanguageList(mediaProps.Audio),
                 Program.Config.ProcessOptions.KeepLanguages,
                 audioProps.LanguageIetf,
-                FileInfo.FullName
+                mediaProps.FileName
             );
         }
 
         // No language matching subtitle tracks
-        if (selectMediaProps.Selected.Subtitle.Count == 0 && MkvMergeProps.Subtitle.Count > 0)
+        if (selectMediaProps.Selected.Subtitle.Count == 0 && mediaProps.Subtitle.Count > 0)
         {
             Log.Warning(
                 "No subtitle track matching requested language : {Available} not in {Languages} : {FileName}",
-                Language.GetLanguageList(MkvMergeProps.Subtitle),
+                Language.GetLanguageList(mediaProps.Subtitle),
                 Program.Config.ProcessOptions.KeepLanguages,
-                FileInfo.FullName
+                mediaProps.FileName
             );
         }
 
@@ -3375,6 +3386,33 @@ public class ProcessFile
         // NotSelected is Remove
         selectMediaProps.SetState(TrackProps.StateType.Keep, TrackProps.StateType.Remove);
         return selectMediaProps;
+    }
+
+    private static void SelectFlaggedAudioTracks(SelectMediaProps selectMediaProps)
+    {
+        TrackProps.FlagsType flags = Program.Config.ProcessOptions.ParseRemoveAudioTrackFlags();
+        List<TrackProps> removeList =
+        [
+            .. selectMediaProps.Selected.Audio.Where(item => (item.Flags & flags) != 0),
+        ];
+        if (removeList.Count == 0)
+        {
+            return;
+        }
+
+        // Keep the preferred track if all audio tracks have unwanted flags
+        if (removeList.Count == selectMediaProps.Selected.Audio.Count)
+        {
+            AudioProps audioProps = FindPreferredAudio(removeList);
+            _ = removeList.Remove(audioProps);
+            Log.Warning(
+                "All audio tracks have unwanted flags, keeping the preferred track : Format: {Format}, Flags: {Flags} : {FileName}",
+                audioProps.Format,
+                audioProps.Flags,
+                selectMediaProps.Selected.FileName
+            );
+        }
+        selectMediaProps.Move(removeList, false);
     }
 
     // Prefer the most channels, so a track is never removed in favor of one with fewer channels

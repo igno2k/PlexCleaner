@@ -58,7 +58,12 @@ public class TrackProps(TrackProps.TrackType trackType, MediaProps mediaProps)
         new("SDH", FlagsType.HearingImpaired),
         new("CC", FlagsType.HearingImpaired),
         new("Commentary", FlagsType.Commentary),
+        new("Kommentar", FlagsType.Commentary),
         new("Forced", FlagsType.Forced),
+        new("Audio Description", FlagsType.VisualImpaired),
+        new("Audiodeskription", FlagsType.VisualImpaired),
+        new("Descriptive", FlagsType.VisualImpaired),
+        new("Hörfilm", FlagsType.VisualImpaired),
     ];
 
     public TrackType Type => trackType;

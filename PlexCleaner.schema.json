@@ -46,6 +46,15 @@
         "RemoveDuplicateDefaultAudioTracks": {
           "type": "boolean"
         },
+        "RemoveAudioTrackFlags": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "FileIgnoreMasks": {
           "type": "array",
           "items": {
@@ -195,6 +204,7 @@
       },
       "required": [
         "RemoveDuplicateDefaultAudioTracks",
+        "RemoveAudioTrackFlags",
         "FileIgnoreMasks",
         "KeepOriginalLanguage",
         "RemoveClosedCaptions",

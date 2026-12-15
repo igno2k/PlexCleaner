@@ -33,6 +33,9 @@
   },
   "ProcessOptions": {
     "RemoveDuplicateDefaultAudioTracks": true,
+    "RemoveAudioTrackFlags": [
+      "Commentary"
+    ],
     "DeleteEmptyFolders": true,
     "DeleteUnwantedExtensions": true,
     "KeepOriginalLanguage": true,

@@ -499,4 +499,46 @@ public record ProcessOptions5 : ProcessOptions4
     // Only effective with RemoveDuplicateTracks, the Default flag alone no longer protects a duplicate audio track
     [JsonRequired]
     public bool RemoveDuplicateDefaultAudioTracks { get; set; }
+
+    // v5 : Added
+    // Audio tracks with any of these flags are removed, the last audio track is always kept
+    // Valid values are Commentary, VisualImpaired, Descriptions, and HearingImpaired
+    [JsonRequired]
+    public HashSet<string> RemoveAudioTrackFlags { get; set; } =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private const TrackProps.FlagsType ValidAudioFlags =
+        TrackProps.FlagsType.Commentary
+        | TrackProps.FlagsType.VisualImpaired
+        | TrackProps.FlagsType.Descriptions
+        | TrackProps.FlagsType.HearingImpaired;
+
+    public TrackProps.FlagsType ParseRemoveAudioTrackFlags() =>
+        RemoveAudioTrackFlags.Aggregate(TrackProps.FlagsType.None, (flags, item) =>
+            Enum.TryParse(item, true, out TrackProps.FlagsType flag)
+            && ValidAudioFlags.HasFlag(flag)
+                ? flags | flag
+                : flags
+        );
+
+    public new bool VerifyValues()
+    {
+        List<string> invalidList =
+        [
+            .. RemoveAudioTrackFlags.Where(item =>
+                !Enum.TryParse(item, true, out TrackProps.FlagsType flag)
+                || flag == TrackProps.FlagsType.None
+                || !ValidAudioFlags.HasFlag(flag)
+            ),
+        ];
+        if (invalidList.Count > 0)
+        {
+            Log.Error(
+                "ProcessOptions:RemoveAudioTrackFlags has invalid values : {Invalid}",
+                invalidList
+            );
+            return false;
+        }
+        return base.VerifyValues();
+    }
 }
