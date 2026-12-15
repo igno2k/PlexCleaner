@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Serilog.Events;
 
 namespace PlexCleaner;
@@ -761,17 +762,21 @@ public class TrackProps(TrackProps.TrackType trackType, MediaProps mediaProps)
 
     public bool TitleContainsFlag() =>
         // Title contains a flag
-        s_titleFlags.Any(item => Title.Contains(item.Name, StringComparison.OrdinalIgnoreCase));
+        s_titleFlags.Any(item => TitleMatches(item.Name));
+
+    // Short names only match whole words, e.g. CC must not match Accurate
+    // Long names match anywhere, e.g. Kommentar matches Audiokommentar
+    private bool TitleMatches(string name) =>
+        name.Length <= 3
+            ? Regex.IsMatch(Title, $@"\b{Regex.Escape(name)}\b", RegexOptions.IgnoreCase)
+            : Title.Contains(name, StringComparison.OrdinalIgnoreCase);
 
     public void SetFlagsFromTitle() =>
         // Add flags based on flag presence in the title
         s_titleFlags.ForEach(item =>
         {
             // Set flag if present in the title
-            if (
-                Title.Contains(item.Name, StringComparison.OrdinalIgnoreCase)
-                && !Flags.HasFlag(item.Flag)
-            )
+            if (TitleMatches(item.Name) && !Flags.HasFlag(item.Flag))
             {
                 // Set track error state and recommend setting the track flags
                 HasErrors = true;

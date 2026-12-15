@@ -501,6 +501,7 @@ Quick configuration examples for common use cases. Edit your `PlexCleaner.json` 
 **Remove Commentary and Audio Description Audio Tracks:**
 
 Flags are read from the track flags and from the track titles, e.g. `Commentary`, `Kommentar`, `Audio Description`, `Audiodeskription`, `Hörfilm`.
+Title keywords match anywhere in the title, e.g. `Audiokommentar`, except the short `CC` and `SDH` that must be whole words.
 Valid values are `Commentary`, `VisualImpaired`, `Descriptions`, and `HearingImpaired`.
 
 ```json

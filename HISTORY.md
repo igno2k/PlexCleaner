@@ -12,6 +12,7 @@ Utility to optimize media files for Direct Play in Plex, Emby, Jellyfin, etc.
   - Added `ConvertOptions:FfMpegOptions:AudioOverrides` to select audio encoder options per re-encoded track by language and channel count.
   - Added `ProcessOptions:RemoveAudioTrackFlags` to remove audio tracks flagged as e.g. `Commentary` or `VisualImpaired`, the last audio track is always kept.
   - Track titles with `Kommentar`, `Audio Description`, `Audiodeskription`, `Descriptive`, or `Hörfilm` now set the `Commentary` or `VisualImpaired` track flag.
+    - The short title keywords `CC` and `SDH` only match whole words.
   - Added `NotifyOptions` to tell Radarr, Sonarr, and Plex about files modified in place by the `process` and `monitor` commands.
     - Radarr gets `RescanMovie` for the movie, Sonarr `RescanSeries` for the series, and Plex a partial scan of the folder. Each service has a `Url`, an `ApiKey` or `Token`, and `PathMappings` from the PlexCleaner path to the service path.
     - Off unless a `Url` is set. An unreachable or failing service is a warning, and does not change the result or the exit code.

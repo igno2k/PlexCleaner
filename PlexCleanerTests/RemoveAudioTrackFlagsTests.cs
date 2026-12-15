@@ -15,6 +15,7 @@ public sealed class RemoveAudioTrackFlagsTests : IDisposable
         .Config
         .ProcessOptions
         .RemoveUnwantedLanguageTracks;
+    private readonly HashSet<string> _keepLanguages = Program.Config.ProcessOptions.KeepLanguages;
     private readonly bool _setTrackFlags = Program.Config.ProcessOptions.SetTrackFlags;
     private readonly HashSet<string> _preferredAudioFormats = Program
         .Config
@@ -33,6 +34,7 @@ public sealed class RemoveAudioTrackFlagsTests : IDisposable
         Program.Config.ProcessOptions.RemoveAudioTrackFlags = _removeAudioTrackFlags;
         Program.Config.ProcessOptions.RemoveUnwantedLanguageTracks = _removeUnwantedLanguageTracks;
         Program.Config.ProcessOptions.SetTrackFlags = _setTrackFlags;
+        Program.Config.ProcessOptions.KeepLanguages = _keepLanguages;
         Program.Config.ProcessOptions.PreferredAudioFormats = _preferredAudioFormats;
     }
 
@@ -108,7 +110,8 @@ public sealed class RemoveAudioTrackFlagsTests : IDisposable
         SelectMediaProps select = ProcessFile.FindUnwantedLanguageTracks(props);
 
         _ = select.Selected.Audio.Should().ContainSingle().Which.Should().BeSameAs(ac3);
-        _ = select.NotSelected.Audio.Should().HaveCount(1);
+        _ = select.NotSelected.Audio.Should().ContainSingle().Which.Format.Should().Be("DTS");
+        _ = select.Selected.Count.Should().Be(1);
     }
 
     [Fact]
@@ -127,12 +130,18 @@ public sealed class RemoveAudioTrackFlagsTests : IDisposable
     [Theory]
     [InlineData("Commentary", "Commentary")]
     [InlineData("Director Kommentar", "Commentary")]
+    [InlineData("Audiokommentar", "Commentary")]
     [InlineData("Deutsch Audio Description", "VisualImpaired")]
     [InlineData("Audiodeskription", "VisualImpaired")]
     [InlineData("Deutsch (Hörfilm)", "VisualImpaired")]
     [InlineData("English descriptive", "VisualImpaired")]
+    [InlineData("English (CC)", "HearingImpaired")]
+    [InlineData("[SDH]", "HearingImpaired")]
+    [InlineData("Accurate Stereo", "None")]
+    [InlineData("Dolby Surround", "None")]
     public void TitleFlags_AreSetForMkvMergeTracks(string title, string expected)
     {
+        // The title flags are set in memory regardless of the SetTrackFlags option
         foreach (bool setTrackFlags in new[] { false, true })
         {
             Program.Config.ProcessOptions.SetTrackFlags = setTrackFlags;
@@ -144,9 +153,41 @@ public sealed class RemoveAudioTrackFlagsTests : IDisposable
 
             _ = audio.Create(track).Should().BeTrue();
 
-            _ = audio.Flags.Should().Be(Enum.Parse<TrackProps.FlagsType>(expected));
-            _ = audio.HasTags.Should().BeFalse();
+            TrackProps.FlagsType flags = Enum.Parse<TrackProps.FlagsType>(expected);
+            _ = audio.Flags.Should().Be(flags);
+            _ = audio
+                .Actions.HasFlag(TrackProps.ActionsType.SetFlags)
+                .Should()
+                .Be(flags != TrackProps.FlagsType.None);
+            _ = audio.HasTags.Should().Be(flags == TrackProps.FlagsType.None);
         }
+    }
+
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    [InlineData(false, false, false)]
+    public void StepRuns_WhenLanguageOrFlagOptionIsSet(bool language, bool flags, bool expected)
+    {
+        Program.Config.ProcessOptions.RemoveUnwantedLanguageTracks = language;
+        Program.Config.ProcessOptions.RemoveAudioTrackFlags = flags ? ["Commentary"] : [];
+
+        _ = ProcessFile.IsRemoveUnwantedTracksEnabled().Should().Be(expected);
+    }
+
+    [Fact]
+    public void LanguageFallback_PrefersUnflaggedTrack()
+    {
+        Program.Config.ProcessOptions.RemoveUnwantedLanguageTracks = true;
+        Program.Config.ProcessOptions.KeepLanguages = ["en"];
+        MediaProps props = NewProps();
+        _ = AddAudio(props, 1, "AC-3", TrackProps.FlagsType.Commentary, "de");
+        AudioProps main = AddAudio(props, 2, "AC-3", language: "de");
+
+        SelectMediaProps select = ProcessFile.FindUnwantedLanguageTracks(props);
+
+        _ = select.Selected.Audio.Should().ContainSingle().Which.Should().BeSameAs(main);
     }
 
     [Fact]

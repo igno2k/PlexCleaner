@@ -1294,14 +1294,15 @@ public class ProcessFile
         return Refresh(true);
     }
 
+    // Removing unwanted tracks is enabled by the language or the audio flag option
+    internal static bool IsRemoveUnwantedTracksEnabled() =>
+        Program.Config.ProcessOptions.RemoveUnwantedLanguageTracks
+        || Program.Config.ProcessOptions.ParseRemoveAudioTrackFlags() != TrackProps.FlagsType.None;
+
     public bool RemoveUnwantedLanguageTracks(ref bool modified)
     {
         // Conditional
-        if (
-            !Program.Config.ProcessOptions.RemoveUnwantedLanguageTracks
-            && Program.Config.ProcessOptions.ParseRemoveAudioTrackFlags()
-                == TrackProps.FlagsType.None
-        )
+        if (!IsRemoveUnwantedTracksEnabled())
         {
             return true;
         }
@@ -3371,8 +3372,15 @@ public class ProcessFile
         // Keep at least one audio track if any
         if (selectMediaProps.Selected.Audio.Count == 0 && mediaProps.Audio.Count > 0)
         {
-            // Use the preferred audio codec track from the unselected tracks
-            AudioProps audioProps = FindPreferredAudio(selectMediaProps.NotSelected.Audio);
+            // Use the best audio track from the unselected tracks, not one with unwanted flags if possible
+            TrackProps.FlagsType flags = Program.Config.ProcessOptions.ParseRemoveAudioTrackFlags();
+            List<AudioProps> unflaggedList =
+            [
+                .. selectMediaProps.NotSelected.Audio.Where(item => (item.Flags & flags) == 0),
+            ];
+            AudioProps audioProps = FindBestAudio(
+                unflaggedList.Count > 0 ? unflaggedList : selectMediaProps.NotSelected.Audio
+            );
             selectMediaProps.Move(audioProps, true);
             Log.Warning(
                 "No audio track matching requested language : {Available} not in {Languages}, selecting {Selected} : {FileName}",
