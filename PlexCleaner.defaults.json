@@ -161,6 +161,11 @@
       "Video": "libx264 -crf 22 -preset medium",
       // Audio encoding option following -c:a
       "Audio": "ac3",
+      // Optional audio encoding options following -c:a for matching tracks, the first match is used, else Audio is used
+      // Languages (IETF), MinChannels, and MaxChannels are optional filters, Audio is required
+      // Only used when re-encoding specific tracks
+      // E.g. { "Languages": [ "de" ], "MinChannels": 3, "Audio": "eac3 -b:a 640k" }
+      "AudioOverrides": [],
       // Global options
       "Global": ""
     },

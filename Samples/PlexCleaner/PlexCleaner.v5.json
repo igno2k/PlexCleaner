@@ -11,6 +11,19 @@
     "FfMpegOptions": {
       "Video": "libx264 -crf 22 -preset medium",
       "Audio": "ac3",
+      "AudioOverrides": [
+        {
+          "Languages": [
+            "de"
+          ],
+          "MinChannels": 3,
+          "Audio": "eac3 -b:a 640k"
+        },
+        {
+          "MaxChannels": 2,
+          "Audio": "aac -b:a 256k"
+        }
+      ],
       "Global": ""
     },
     "HandBrakeOptions": {

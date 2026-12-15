@@ -56,6 +56,10 @@ public class ConfigFileTests(PlexCleanerFixture assemblyFixture) : SamplesFixtur
             fileName == "PlexCleaner.v5.json",
             configFileJsonSchema.ProcessOptions.RemoveDuplicateDefaultAudioTracks
         );
+        Assert.Equal(
+            fileName == "PlexCleaner.v5.json" ? 2 : 0,
+            configFileJsonSchema.ConvertOptions.FfMpegOptions.AudioOverrides.Count
+        );
     }
 
     [Theory]

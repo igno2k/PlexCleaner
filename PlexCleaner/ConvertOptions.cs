@@ -12,6 +12,25 @@ public record HandBrakeOptions
     public string Audio { get; set; } = string.Empty;
 }
 
+// v5 : Added
+public record AudioOverride
+{
+    // Optional filters, an empty or unset filter matches any track
+    public List<string> Languages { get; set; } = [];
+    public int? MinChannels { get; set; }
+    public int? MaxChannels { get; set; }
+
+    // Audio encoding option following -c:a
+    [JsonRequired]
+    public string Audio { get; set; } = string.Empty;
+
+    public bool IsMatch(string languageIetf, int channels) =>
+        (Languages.Count == 0 || Language.IsMatch(languageIetf, Languages))
+        && ((MinChannels == null && MaxChannels == null) || channels > 0)
+        && (MinChannels == null || channels >= MinChannels)
+        && (MaxChannels == null || channels <= MaxChannels);
+}
+
 // v2 : Added
 public record FfMpegOptions
 {
@@ -29,6 +48,14 @@ public record FfMpegOptions
     [Obsolete("Removed in v3")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWriting)]
     public string Output { get; set; } = string.Empty;
+
+    // v5 : Added
+    // Optional, not required by older schema versions
+    public List<AudioOverride> AudioOverrides { get; set; } = [];
+
+    // Use the first matching override, else the default audio options
+    public string SelectAudio(string languageIetf, int channels) =>
+        AudioOverrides.Find(item => item.IsMatch(languageIetf, channels))?.Audio ?? Audio;
 }
 
 // v1
@@ -147,6 +174,11 @@ public record ConvertOptions3 : ConvertOptions2
         if (string.IsNullOrEmpty(FfMpegOptions.Video) || string.IsNullOrEmpty(FfMpegOptions.Audio))
         {
             Log.Error("ConvertOptions:FfMpegOptions Video and Audio values must be set");
+            return false;
+        }
+        if (FfMpegOptions.AudioOverrides.Any(item => string.IsNullOrEmpty(item.Audio)))
+        {
+            Log.Error("ConvertOptions:FfMpegOptions AudioOverrides Audio values must be set");
             return false;
         }
         if (

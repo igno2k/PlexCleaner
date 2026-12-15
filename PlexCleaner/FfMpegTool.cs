@@ -279,7 +279,7 @@ public partial class FfMpeg
                     ),
                     AudioProps audioProps => sb.Append(
                         audioProps.Actions.HasFlag(TrackProps.ActionsType.ReEncode)
-                            ? $"-c:a:{audioIndex++} {Program.Config.ConvertOptions.FfMpegOptions.Audio} "
+                            ? $"-c:a:{audioIndex} {GetAudioOptions(audioProps, audioIndex++)} "
                             : $"-c:a:{audioIndex++} copy "
                     ),
                     SubtitleProps => sb.Append(
@@ -292,6 +292,28 @@ public partial class FfMpeg
             outputMap = sb.ToString();
             outputMap = outputMap.Trim();
         }
+
+        // FfProbe tracks only have the ISO 639-2 language, the override filters use IETF tags
+        private static string GetAudioOptions(AudioProps audioProps, int audioIndex)
+        {
+            FfMpegOptions options = Program.Config.ConvertOptions.FfMpegOptions;
+            string audio = options.SelectAudio(
+                string.IsNullOrEmpty(audioProps.LanguageIetf)
+                    ? Language.Lookup.GetIetfFromIso(audioProps.Language)
+                    : audioProps.LanguageIetf,
+                audioProps.Channels
+            );
+
+            // Without overrides the options apply to all audio tracks as is
+            // With overrides the options differ per track, limit stream options to this track
+            // e.g. -b:a 640k is applied to all audio tracks, the last one wins, use -b:a:N
+            return options.AudioOverrides.Count == 0
+                ? audio
+                : StreamOptionRegex().Replace(audio, $"-${{option}}:a:{audioIndex}");
+        }
+
+        [GeneratedRegex(@"(?<=^|\s)-(?:(?<option>\w+):a|(?<option>ac|ar))(?=\s|$)")]
+        private static partial Regex StreamOptionRegex();
 
         // Parse an ffmpeg -progress line to a fraction, or null. out_time_us and out_time_ms are microseconds.
         internal static double? ParseProgressFraction(string line, long durationUs)

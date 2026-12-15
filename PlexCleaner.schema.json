@@ -239,6 +239,48 @@
             },
             "Output": {
               "type": "string"
+            },
+            "AudioOverrides": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "Languages": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "MinChannels": {
+                    "type": [
+                      "string",
+                      "integer",
+                      "null"
+                    ],
+                    "pattern": "^-?(?:0|[1-9]\\d*)$"
+                  },
+                  "MaxChannels": {
+                    "type": [
+                      "string",
+                      "integer",
+                      "null"
+                    ],
+                    "pattern": "^-?(?:0|[1-9]\\d*)$"
+                  },
+                  "Audio": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "Audio"
+                ]
+              }
             }
           },
           "required": [

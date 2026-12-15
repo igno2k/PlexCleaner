@@ -7,6 +7,7 @@ Utility to optimize media files for Direct Play in Plex, Emby, Jellyfin, etc.
 - Version 3.24:
   - Added `ProcessOptions:RemoveDuplicateDefaultAudioTracks` to treat an audio track flagged only as Default as a duplicate candidate when `ProcessOptions:RemoveDuplicateTracks` is set.
     - The Default flag moves to the kept audio track of the same language.
+  - Added `ConvertOptions:FfMpegOptions:AudioOverrides` to select audio encoder options per re-encoded track by language and channel count.
   - Settings JSON schema changed from v4 to v5, existing v4 settings are upgraded with the new setting turned off.
   - Removed code that nothing called, as the first step toward broader test coverage, with no change in processing behavior.
     - The MediaInfo XML parser that built typed XML schema objects, and those schema types. The sidecar v4 to v5 upgrade keeps its generic XML to JSON conversion.

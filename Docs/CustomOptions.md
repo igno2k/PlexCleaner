@@ -35,6 +35,11 @@ Settings allows for custom configuration of:
 - `FfMpegOptions:Global`: Custom hardware global options, e.g. `-hwaccel cuda -hwaccel_output_format cuda`
 - `FfMpegOptions:Video`: Video encoder options following the `-c:v` parameter, e.g. `libx264 -crf 22 -preset medium`
 - `FfMpegOptions:Audio`: Audio encoder options following the `-c:a` parameter, e.g. `ac3`
+- `FfMpegOptions:AudioOverrides`: Optional list of audio encoder options for matching tracks, the first match is used instead of `FfMpegOptions:Audio`
+  - Each entry has the optional filters `Languages` (IETF tags), `MinChannels`, and `MaxChannels`, and the required `Audio` options following `-c:a`
+  - Only applies to tracks that are individually re-encoded, not to a conversion of the entire file
+  - With overrides configured, the options `-b:a`, `-ac`, and `-ar` (and other `:a` options) are limited to the track they apply to
+  - E.g. `{ "Languages": [ "de" ], "MinChannels": 3, "Audio": "eac3 -b:a 640k" }`
 
 Get encoder options:
 
