@@ -8,11 +8,12 @@ Utility to optimize media files for Direct Play in Plex, Emby, Jellyfin, etc.
   - Added `ProcessOptions:RemoveDuplicateDefaultAudioTracks` to treat an audio track flagged only as Default as a duplicate candidate when `ProcessOptions:RemoveDuplicateTracks` is set.
     - The Default flag moves to the kept audio track of the same language, only to a track without flags and written alone with MkvPropEdit.
   - Changed `ProcessOptions:RemoveDuplicateTracks` to keep the audio track with the most channels up to 5.1 before applying `ProcessOptions:PreferredAudioFormats`, a track is no longer removed in favor of one with fewer channels.
+  - Changed the audio track kept when no track matches `ProcessOptions:KeepLanguages` to prefer more channels (up to 5.1) before `ProcessOptions:PreferredAudioFormats`, and an unflagged track over one with a `ProcessOptions:RemoveAudioTrackFlags` flag.
   - Fixed `ProcessOptions:RemoveDuplicateTracks` keeping two unflagged audio tracks of one language when the preferred track was not the first, which later removed the original preferred track after a re-encode.
   - Added `ConvertOptions:FfMpegOptions:AudioOverrides` to select audio encoder options per re-encoded track by language and channel count.
   - Added `ProcessOptions:RemoveAudioTrackFlags` to remove audio tracks flagged as e.g. `Commentary` or `VisualImpaired`, the last audio track is always kept.
   - Track titles with `Kommentar`, `Audio Description`, `Audiodeskription`, `Descriptive`, or `Hörfilm` now set the `Commentary` or `VisualImpaired` track flag.
-    - The short title keywords `CC` and `SDH` only match whole words.
+    - The short title keywords `CC` and `SDH` only match when not part of a longer word.
   - Added `NotifyOptions` to tell Radarr, Sonarr, and Plex about files modified in place by the `process` and `monitor` commands.
     - Radarr gets `RescanMovie` for the movie, Sonarr `RescanSeries` for the series, and Plex a partial scan of the folder. Each service has a `Url`, an `ApiKey` or `Token`, and `PathMappings` from the PlexCleaner path to the service path.
     - Off unless a `Url` is set. An unreachable or failing service is a warning, and does not change the result or the exit code.

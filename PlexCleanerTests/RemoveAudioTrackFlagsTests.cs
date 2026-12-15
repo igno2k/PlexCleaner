@@ -136,6 +136,11 @@ public sealed class RemoveAudioTrackFlagsTests : IDisposable
     [InlineData("Deutsch (Hörfilm)", "VisualImpaired")]
     [InlineData("English descriptive", "VisualImpaired")]
     [InlineData("English (CC)", "HearingImpaired")]
+    [InlineData("CC1", "HearingImpaired")]
+    [InlineData("SDH2", "HearingImpaired")]
+    [InlineData("English_SDH", "HearingImpaired")]
+    [InlineData("English.CC", "HearingImpaired")]
+    [InlineData("SDH/CC", "HearingImpaired")]
     [InlineData("[SDH]", "HearingImpaired")]
     [InlineData("Accurate Stereo", "None")]
     [InlineData("Dolby Surround", "None")]
@@ -174,6 +179,51 @@ public sealed class RemoveAudioTrackFlagsTests : IDisposable
         Program.Config.ProcessOptions.RemoveAudioTrackFlags = flags ? ["Commentary"] : [];
 
         _ = ProcessFile.IsRemoveUnwantedTracksEnabled().Should().Be(expected);
+    }
+
+    [Fact]
+    public void UnflaggedTrackInOtherLanguage_BeatsFlaggedTrack()
+    {
+        Program.Config.ProcessOptions.RemoveUnwantedLanguageTracks = true;
+        Program.Config.ProcessOptions.KeepLanguages = ["en"];
+        MediaProps props = NewProps();
+        AudioProps commentary = AddAudio(props, 1, "AC-3", TrackProps.FlagsType.Commentary);
+        AudioProps main = AddAudio(props, 2, "AC-3", language: "de");
+
+        SelectMediaProps select = ProcessFile.FindUnwantedLanguageTracks(props);
+
+        _ = select.Selected.Audio.Should().ContainSingle().Which.Should().BeSameAs(main);
+        _ = select.NotSelected.Audio.Should().ContainSingle().Which.Should().BeSameAs(commentary);
+    }
+
+    [Fact]
+    public void AllFlagged_KeepsExactlyOneBest()
+    {
+        Program.Config.ProcessOptions.RemoveUnwantedLanguageTracks = true;
+        Program.Config.ProcessOptions.KeepLanguages = ["en"];
+        MediaProps props = NewProps();
+        _ = AddAudio(props, 1, "DTS", TrackProps.FlagsType.Commentary);
+        AudioProps ac3 = AddAudio(props, 2, "AC-3", TrackProps.FlagsType.Commentary);
+
+        SelectMediaProps select = ProcessFile.FindUnwantedLanguageTracks(props);
+
+        _ = select.Selected.Audio.Should().ContainSingle().Which.Should().BeSameAs(ac3);
+        _ = select.NotSelected.Audio.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public void MainAndCommentarySameLanguage_KeepsMain()
+    {
+        Program.Config.ProcessOptions.RemoveUnwantedLanguageTracks = true;
+        Program.Config.ProcessOptions.KeepLanguages = ["en"];
+        MediaProps props = NewProps();
+        AudioProps commentary = AddAudio(props, 1, "AC-3", TrackProps.FlagsType.Commentary);
+        AudioProps main = AddAudio(props, 2, "AC-3");
+
+        SelectMediaProps select = ProcessFile.FindUnwantedLanguageTracks(props);
+
+        _ = select.Selected.Audio.Should().ContainSingle().Which.Should().BeSameAs(main);
+        _ = select.NotSelected.Audio.Should().ContainSingle().Which.Should().BeSameAs(commentary);
     }
 
     [Fact]

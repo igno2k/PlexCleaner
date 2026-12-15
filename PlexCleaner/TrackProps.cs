@@ -67,6 +67,16 @@ public class TrackProps(TrackProps.TrackType trackType, MediaProps mediaProps)
         new("Hörfilm", FlagsType.VisualImpaired),
     ];
 
+    private static readonly Dictionary<string, Regex> s_shortTitleRegex = s_titleFlags
+        .Where(item => item.Name.Length <= 3)
+        .ToDictionary(
+            item => item.Name,
+            item => new Regex(
+                $@"(?<!\p{{L}}){Regex.Escape(item.Name)}(?!\p{{L}})",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+            )
+        );
+
     public TrackType Type => trackType;
     public MediaProps Parent => mediaProps;
 
@@ -764,11 +774,12 @@ public class TrackProps(TrackProps.TrackType trackType, MediaProps mediaProps)
         // Title contains a flag
         s_titleFlags.Any(item => TitleMatches(item.Name));
 
-    // Short names only match whole words, e.g. CC must not match Accurate
+    // Short names only match when not part of a longer word, e.g. CC must not match Accurate
+    // Digits and punctuation are no part of a word, e.g. CC1 and English_SDH match
     // Long names match anywhere, e.g. Kommentar matches Audiokommentar
     private bool TitleMatches(string name) =>
         name.Length <= 3
-            ? Regex.IsMatch(Title, $@"\b{Regex.Escape(name)}\b", RegexOptions.IgnoreCase)
+            ? s_shortTitleRegex[name].IsMatch(Title)
             : Title.Contains(name, StringComparison.OrdinalIgnoreCase);
 
     public void SetFlagsFromTitle() =>

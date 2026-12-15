@@ -501,7 +501,7 @@ Quick configuration examples for common use cases. Edit your `PlexCleaner.json` 
 **Remove Commentary and Audio Description Audio Tracks:**
 
 Flags are read from the track flags and from the track titles, e.g. `Commentary`, `Kommentar`, `Audio Description`, `Audiodeskription`, `Hörfilm`.
-Title keywords match anywhere in the title, e.g. `Audiokommentar`, except the short `CC` and `SDH` that must be whole words.
+Title keywords match anywhere in the title, e.g. `Audiokommentar`, except the short `CC` and `SDH` that must not be part of a longer word, e.g. `CC1` matches and `Accurate` does not.
 Valid values are `Commentary`, `VisualImpaired`, `Descriptions`, and `HearingImpaired`.
 
 ```json
@@ -515,7 +515,7 @@ Valid values are `Commentary`, `VisualImpaired`, `Descriptions`, and `HearingImp
 
 **Remove Duplicate Audio Tracks and Keep the Best Quality:**
 
-Of the duplicate audio tracks the track with the most channels up to 5.1 is kept, then `PreferredAudioFormats` selects the format.
+Of the duplicate audio tracks the track with the most channels up to 5.1 is kept, then `PreferredAudioFormats` selects the format. With an empty `PreferredAudioFormats` tracks with equal channels (up to 5.1) are chosen in track order.
 Tracks with flags such as Forced or Commentary are always kept.
 By default a track flagged only as Default is kept too.
 Set `RemoveDuplicateDefaultAudioTracks` to treat the Default flag like no flag, the Default flag then moves to the kept audio track of the same language.

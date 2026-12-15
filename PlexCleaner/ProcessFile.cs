@@ -3366,7 +3366,7 @@ public class ProcessFile
             );
         }
 
-        // Remove audio tracks with unwanted flags, but not all audio tracks
+        // Remove audio tracks with unwanted flags, the fallback below keeps one audio track
         SelectFlaggedAudioTracks(selectMediaProps);
 
         // Keep at least one audio track if any
@@ -3420,15 +3420,12 @@ public class ProcessFile
             return;
         }
 
-        // Keep the preferred track if all audio tracks have unwanted flags
+        // The fallback keeps one audio track, an unflagged one of another language is preferred
         if (removeList.Count == selectMediaProps.Selected.Audio.Count)
         {
-            AudioProps audioProps = FindPreferredAudio(removeList);
-            _ = removeList.Remove(audioProps);
             Log.Warning(
-                "All audio tracks have unwanted flags, keeping the preferred track : Format: {Format}, Flags: {Flags} : {FileName}",
-                audioProps.Format,
-                audioProps.Flags,
+                "All selected audio tracks have unwanted flags : Flags: {Flags} : {FileName}",
+                removeList.Select(item => item.Flags),
                 selectMediaProps.Selected.FileName
             );
         }
