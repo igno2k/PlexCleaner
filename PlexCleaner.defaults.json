@@ -136,7 +136,7 @@
     // Remove tracks if track language is not in KeepLanguages
     "RemoveUnwantedLanguageTracks": false,
     // Remove duplicate tracks of the same type, language, and attributes
-    // Audio tracks keep the track with the most channels, then PreferredAudioFormats selects the preferred audio track
+    // Audio tracks keep the track with the most channels up to 5.1, then PreferredAudioFormats selects the preferred audio track
     "RemoveDuplicateTracks": false,
     // With RemoveDuplicateTracks, an audio track flagged only as Default is not protected from removal as a duplicate
     // The Default flag is moved to the kept audio track of the same language

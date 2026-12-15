@@ -1373,17 +1373,9 @@ public class ProcessFile
         Log.Information("Removing duplicate tracks : {FileName}", FileInfo.FullName);
         selectMediaProps.WriteLine("Keep", "Remove");
 
-        // Kept audio tracks taking over the Default flag, as the position among the kept audio tracks
-        List<AudioProps> keepAudioList =
-        [
-            .. selectMediaProps.Selected.Audio.OrderBy(item => item.Number),
-        ];
+        // Kept audio tracks taking over the Default flag
         List<int> defaultIndexList = Program.Config.ProcessOptions.RemoveDuplicateDefaultAudioTracks
-            ?
-            [
-                .. FindDefaultAudioTransfers(selectMediaProps)
-                    .Select(item => keepAudioList.IndexOf(item)),
-            ]
+            ? FindDefaultAudioIndexes(selectMediaProps)
             : [];
 
         // ReMux and only keep the specified tracks
@@ -1401,18 +1393,17 @@ public class ProcessFile
             return false;
         }
 
-        // A lone audio track needs no Default flag
-        if (defaultIndexList.Count == 0 || MkvMergeProps.Audio.Count < 2)
+        if (defaultIndexList.Count == 0)
         {
             return true;
         }
 
-        // Set the Default flag using MkvPropEdit, the remuxed audio tracks keep their order
+        // Set only the Default flag using MkvPropEdit, the remuxed audio tracks keep their order
         Log.Information("Moving Default flag to kept audio tracks : {FileName}", FileInfo.FullName);
-        defaultIndexList.ForEach(index =>
-            MkvMergeProps.Audio[index].Flags |= TrackProps.FlagsType.Default
-        );
-        return Tools.MkvPropEdit.SetTrackFlags(FileInfo.FullName, MkvMergeProps) && Refresh(true);
+        return Tools.MkvPropEdit.SetDefaultFlags(
+                FileInfo.FullName,
+                defaultIndexList.Select(index => MkvMergeProps.Audio[index])
+            ) && Refresh(true);
     }
 
     private bool FindInterlacedTracks(
@@ -3300,6 +3291,7 @@ public class ProcessFile
         );
 
     // Select the kept audio tracks that take over the Default flag of a removed track in their language
+    // The receiver is a kept track without flags, if there is none the Default flag is dropped
     internal static List<AudioProps> FindDefaultAudioTransfers(SelectMediaProps selectMediaProps) =>
         [
             .. selectMediaProps
@@ -3312,11 +3304,31 @@ public class ProcessFile
                     )
                 )
                 .Where(keepList =>
-                    keepList.Count > 0
-                    && !keepList.Any(item => item.Flags.HasFlag(TrackProps.FlagsType.Default))
+                    !keepList.Any(item => item.Flags.HasFlag(TrackProps.FlagsType.Default))
                 )
+                .Select(keepList =>
+                    keepList.FindAll(item => item.Flags == TrackProps.FlagsType.None)
+                )
+                .Where(receiveList => receiveList.Count > 0)
                 .Select(FindBestAudio),
         ];
+
+    // Map the Default flag receivers to their audio track index after the remux
+    // The remux keeps the track order by Id, a lone audio track needs no Default flag
+    internal static List<int> FindDefaultAudioIndexes(SelectMediaProps selectMediaProps)
+    {
+        List<AudioProps> keepAudioList =
+        [
+            .. selectMediaProps.Selected.Audio.OrderBy(item => item.Id),
+        ];
+        return keepAudioList.Count < 2
+            ? []
+            :
+            [
+                .. FindDefaultAudioTransfers(selectMediaProps)
+                    .Select(item => keepAudioList.IndexOf(item)),
+            ];
+    }
 
     public SelectMediaProps FindUnwantedLanguageTracks() =>
         FindUnwantedLanguageTracks(MkvMergeProps);
@@ -3415,13 +3427,20 @@ public class ProcessFile
         selectMediaProps.Move(removeList, false);
     }
 
-    // Prefer the most channels, so a track is never removed in favor of one with fewer channels
-    // Unknown channels are 0, then the preferred audio format decides
+    // The guard is to never trade surround for stereo or mono, channels above 5.1 do not count as more
+    // The preferred format decides there, as the AC-3 and E-AC-3 encoders stop at 5.1 and a 7.1 track
+    // would replace a playable surround track and then be re-encoded to 5.1 anyway
+    private const int MaxGuardChannels = 6;
+
+    // Prefer the most channels up to 5.1, then the preferred audio format
+    // Unknown channels are 0, so they never win over a known count
     private static AudioProps FindBestAudio(IEnumerable<TrackProps> trackInfoList)
     {
         List<AudioProps> audioPropsList = [.. trackInfoList.OfType<AudioProps>()];
-        int channels = audioPropsList.Max(item => item.Channels);
-        return FindPreferredAudio(audioPropsList.Where(item => item.Channels == channels));
+        int channels = audioPropsList.Max(item => Math.Min(item.Channels, MaxGuardChannels));
+        return FindPreferredAudio(
+            audioPropsList.Where(item => Math.Min(item.Channels, MaxGuardChannels) == channels)
+        );
     }
 
     private static AudioProps FindPreferredAudio(IEnumerable<TrackProps> trackInfoList)

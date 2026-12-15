@@ -514,7 +514,7 @@ Valid values are `Commentary`, `VisualImpaired`, `Descriptions`, and `HearingImp
 
 **Remove Duplicate Audio Tracks and Keep the Best Quality:**
 
-Of the duplicate audio tracks the track with the most channels is kept, then `PreferredAudioFormats` selects the format.
+Of the duplicate audio tracks the track with the most channels up to 5.1 is kept, then `PreferredAudioFormats` selects the format.
 Tracks with flags such as Forced or Commentary are always kept.
 By default a track flagged only as Default is kept too.
 Set `RemoveDuplicateDefaultAudioTracks` to treat the Default flag like no flag, the Default flag then moves to the kept audio track of the same language.

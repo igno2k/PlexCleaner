@@ -109,6 +109,35 @@ public partial class MkvPropEdit
                 && (result.ExitCode is 0 || LogFailedResult(result, fileName));
         }
 
+        public bool SetDefaultFlags(string fileName, IEnumerable<TrackProps> trackList)
+        {
+            // Build command line
+            Command command = GetBuilder()
+                .GlobalOptions(options => options.Default())
+                .InputOptions(options =>
+                    options
+                        .InputFile(fileName)
+                        .Default()
+                        .Add(options =>
+                        {
+                            // Set only the Default flag on each track, MkvMerge track numbers
+                            trackList
+                                .ToList()
+                                .ForEach(item =>
+                                    options
+                                        .EditTrack(item.Number)
+                                        .SetFlags(TrackProps.FlagsType.Default)
+                                );
+                            return options;
+                        })
+                )
+                .Build();
+
+            // Execute command
+            return Execute(command, out BufferedCommandResult result)
+                && (result.ExitCode is 0 || LogFailedResult(result, fileName));
+        }
+
         public bool ClearDefaultFlags(string fileName, IEnumerable<TrackProps> trackList)
         {
             // Build command line

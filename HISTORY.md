@@ -6,7 +6,9 @@ Utility to optimize media files for Direct Play in Plex, Emby, Jellyfin, etc.
 
 - Version 3.24:
   - Added `ProcessOptions:RemoveDuplicateDefaultAudioTracks` to treat an audio track flagged only as Default as a duplicate candidate when `ProcessOptions:RemoveDuplicateTracks` is set.
-    - The Default flag moves to the kept audio track of the same language.
+    - The Default flag moves to the kept audio track of the same language, only to a track without flags and written alone with MkvPropEdit.
+  - Changed `ProcessOptions:RemoveDuplicateTracks` to keep the audio track with the most channels up to 5.1 before applying `ProcessOptions:PreferredAudioFormats`, a track is no longer removed in favor of one with fewer channels.
+  - Fixed `ProcessOptions:RemoveDuplicateTracks` keeping two unflagged audio tracks of one language when the preferred track was not the first, which later removed the original preferred track after a re-encode.
   - Added `ConvertOptions:FfMpegOptions:AudioOverrides` to select audio encoder options per re-encoded track by language and channel count.
   - Added `ProcessOptions:RemoveAudioTrackFlags` to remove audio tracks flagged as e.g. `Commentary` or `VisualImpaired`, the last audio track is always kept.
   - Track titles with `Kommentar`, `Audio Description`, `Audiodeskription`, `Descriptive`, or `Hörfilm` now set the `Commentary` or `VisualImpaired` track flag.
