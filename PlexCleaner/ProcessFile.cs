@@ -3177,16 +3177,18 @@ public class ProcessFile
         return selectMediaProps;
     }
 
-    public SelectMediaProps FindDuplicateTracks()
+    public SelectMediaProps FindDuplicateTracks() => FindDuplicateTracks(MkvMergeProps);
+
+    internal static SelectMediaProps FindDuplicateTracks(MediaProps mediaProps)
     {
         // IETF languages will only be set for MkvMerge
         // Start with all tracks as NotSelected
         // Selected is Keep
         // NotSelected is Remove
-        SelectMediaProps selectMediaProps = new(MkvMergeProps, false);
+        SelectMediaProps selectMediaProps = new(mediaProps, false);
 
         // Get a track list
-        List<TrackProps> trackList = MkvMergeProps.GetTrackList();
+        List<TrackProps> trackList = mediaProps.GetTrackList();
 
         // Get a list of all the IETF track languages
         List<string> languageList = Language.GetLanguageList(trackList);
@@ -3233,7 +3235,7 @@ public class ProcessFile
             );
             if (audioNotFlagList.Count > 0)
             {
-                selectMediaProps.Move(audioNotFlagList.First(), true);
+                selectMediaProps.Move(FindPreferredAudio(audioNotFlagList), true);
             }
             List<TrackProps> subtitleNotFlagList = trackLanguageList.FindAll(item =>
                 item.Flags == TrackProps.FlagsType.None && item.GetType() == typeof(SubtitleProps)
@@ -3245,10 +3247,10 @@ public class ProcessFile
         }
 
         // We should have at least one of each kind of track, if any exists
-        Debug.Assert(selectMediaProps.Selected.Video.Count > 0 || MkvMergeProps.Video.Count == 0);
-        Debug.Assert(selectMediaProps.Selected.Audio.Count > 0 || MkvMergeProps.Audio.Count == 0);
+        Debug.Assert(selectMediaProps.Selected.Video.Count > 0 || mediaProps.Video.Count == 0);
+        Debug.Assert(selectMediaProps.Selected.Audio.Count > 0 || mediaProps.Audio.Count == 0);
         Debug.Assert(
-            selectMediaProps.Selected.Subtitle.Count > 0 || MkvMergeProps.Subtitle.Count == 0
+            selectMediaProps.Selected.Subtitle.Count > 0 || mediaProps.Subtitle.Count == 0
         );
 
         // Selected is Keep
