@@ -126,6 +126,11 @@ RUN apt autoremove -y \
     && apt clean \
     && rm -rf /var/lib/apt/lists/*
 
+# Use the latest stable static FFmpeg and FFprobe
+# /usr/local/bin precedes /usr/bin in PATH, the Ubuntu ffmpeg package stays installed for its dependents
+# https://github.com/wader/static-ffmpeg
+COPY --from=mwader/static-ffmpeg:latest /ffmpeg /ffprobe /usr/local/bin/
+
 # Copy PlexCleaner from builder layer
 COPY --from=builder /Builder/Publish/PlexCleaner/. /PlexCleaner
 

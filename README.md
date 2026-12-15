@@ -222,6 +222,7 @@ A version with a release prefix, a HandBrake nightly (by branch or build date), 
 - See the [Docker README][docker-hub-link] for current distribution and media tool versions.
 - `ptr727/plexcleaner:latest` is based on [Ubuntu][ubuntu-hub-link] (`ubuntu:rolling`) built from the `main` branch.
 - `ptr727/plexcleaner:develop` is based on [Ubuntu][ubuntu-hub-link] (`ubuntu:rolling`) built from the `develop` branch.
+- FFmpeg and FFprobe in the Docker images are the latest stable static builds from [static-ffmpeg][static-ffmpeg-link], the other tools are Ubuntu packages.
 - The `main` Docker image is rebuilt weekly on the latest `ubuntu:rolling` base image, and each new `main` version also publishes a GitHub Release. Either branch publishes on demand, and `develop` publishes only then. Pull requests are smoke-tested only and do not publish.
 - The container has all the prerequisite 3rd party tools pre-installed.
 
@@ -1211,6 +1212,7 @@ Licensed under the [MIT License][license]\
 [sevenzip-link]: https://www.7-zip.org/
 [shellcheck-link]: https://www.shellcheck.net/
 [shfmt-link]: https://github.com/mvdan/sh
+[static-ffmpeg-link]: https://github.com/wader/static-ffmpeg
 [system-commandline-link]: https://github.com/dotnet/command-line-api
 [ubuntu-hub-link]: https://hub.docker.com/_/ubuntu
 [utf8jsonasync-link]: https://github.com/gragra33/Utf8JsonAsyncStreamReader
