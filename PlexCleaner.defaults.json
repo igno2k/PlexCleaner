@@ -190,5 +190,33 @@
     "RegisterInvalidFiles": false,
     // Warn when bitrate in bits per second is exceeded
     "MaximumBitrate": 100000000
+  },
+  // Optional, tell Radarr, Sonarr, and Plex about files modified in place by the process and monitor commands
+  // A service is only called when its Url is set, a failing service is a warning and does not change the result
+  // Commands are sent without waiting for the result, the key and token are sent as headers and never logged
+  // PathMappings convert a path as seen by PlexCleaner to the path as seen by the service, the longest From prefix is used
+  // Without PathMappings the service sees the same paths, with PathMappings a file that matches none is skipped
+  // E.g. { "From": "/data/media/movies", "To": "/movies" }
+  "NotifyOptions": {
+    "Radarr": {
+      // E.g. http://radarr:7878
+      "Url": "",
+      // API key from Settings, General
+      "ApiKey": "",
+      "PathMappings": []
+    },
+    "Sonarr": {
+      // E.g. http://sonarr:8989
+      "Url": "",
+      "ApiKey": "",
+      "PathMappings": []
+    },
+    "Plex": {
+      // E.g. http://plex:32400
+      "Url": "",
+      // Plex token
+      "Token": "",
+      "PathMappings": []
+    }
   }
 }

@@ -387,6 +387,74 @@
         "RegisterInvalidFiles",
         "MaximumBitrate"
       ]
+    },
+    "NotifyOptions": {
+      "type": "object",
+      "properties": {
+        "Radarr": {
+          "type": "object",
+          "properties": {
+            "ApiKey": {
+              "type": "string"
+            },
+            "Url": {
+              "type": "string"
+            },
+            "PathMappings": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "From": {
+                    "type": "string"
+                  },
+                  "To": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "From",
+                  "To"
+                ]
+              }
+            }
+          }
+        },
+        "Sonarr": {
+          "type": "object",
+          "properties": {
+            "ApiKey": {
+              "type": "string"
+            },
+            "Url": {
+              "type": "string"
+            },
+            "PathMappings": {
+              "$ref": "#/properties/NotifyOptions/properties/Radarr/properties/PathMappings"
+            }
+          }
+        },
+        "Plex": {
+          "type": "object",
+          "properties": {
+            "Token": {
+              "type": "string"
+            },
+            "Url": {
+              "type": "string"
+            },
+            "PathMappings": {
+              "type": "array",
+              "items": {
+                "$ref": "#/properties/NotifyOptions/properties/Radarr/properties/PathMappings/items"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "required": [

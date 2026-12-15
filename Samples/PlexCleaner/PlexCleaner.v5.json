@@ -153,6 +153,33 @@
     "RegisterInvalidFiles": false,
     "MaximumBitrate": 100000000
   },
+  "NotifyOptions": {
+    "Radarr": {
+      "Url": "http://radarr:7878",
+      "ApiKey": "radarr-sample-key",
+      "PathMappings": [
+        {
+          "From": "/media/movies",
+          "To": "/movies"
+        }
+      ]
+    },
+    "Sonarr": {
+      "Url": "http://sonarr:8989",
+      "ApiKey": "sonarr-sample-key",
+      "PathMappings": [
+        {
+          "From": "/media/series",
+          "To": "/tv"
+        }
+      ]
+    },
+    "Plex": {
+      "Url": "http://plex:32400",
+      "Token": "plex-sample-token",
+      "PathMappings": []
+    }
+  },
   "MonitorOptions": {
     "MonitorWaitTime": 60,
     "FileRetryWaitTime": 5,

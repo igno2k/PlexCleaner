@@ -64,6 +64,15 @@ public class ConfigFileTests(PlexCleanerFixture assemblyFixture) : SamplesFixtur
             fileName == "PlexCleaner.v5.json" ? 2 : 0,
             configFileJsonSchema.ConvertOptions.FfMpegOptions.AudioOverrides.Count
         );
+        Assert.Equal(
+            fileName == "PlexCleaner.v5.json",
+            configFileJsonSchema.NotifyOptions.IsEnabled
+        );
+        Assert.Equal(
+            fileName == "PlexCleaner.v5.json" ? "http://radarr:7878" : string.Empty,
+            configFileJsonSchema.NotifyOptions.Radarr.Url
+        );
+        Assert.True(configFileJsonSchema.NotifyOptions.VerifyValues());
     }
 
     [Theory]

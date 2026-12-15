@@ -85,6 +85,7 @@ See [Installation](#installation) for detailed setup instructions and other plat
   - [IETF Language Matching](#ietf-language-matching)
   - [EIA-608 and CTA-708 Closed Captions](#eia-608-and-cta-708-closed-captions)
   - [Custom FFmpeg and Handbrake Encoding Settings](#custom-ffmpeg-and-handbrake-encoding-settings)
+  - [Notify Radarr, Sonarr, and Plex](#notify-radarr-sonarr-and-plex)
 - [Usage](#usage)
   - [Common Commands Quick Reference](#common-commands-quick-reference)
   - [Global Options](#global-options)
@@ -569,6 +570,40 @@ Refer to [Docs/ClosedCaptions.md](./Docs/ClosedCaptions.md) for technical detail
 > **ℹ️ Note**: The default encoding settings work well for most users and provide good compatibility with Plex/Emby/Jellyfin. Only customize these settings if you have specific requirements (e.g., hardware encoding, different quality targets, or specific codec preferences).
 
 Refer to [Docs/CustomOptions.md](./Docs/CustomOptions.md) for hardware acceleration setup, encoder options, and real-world examples.
+
+### Notify Radarr, Sonarr, and Plex
+
+> **ℹ️ TL;DR**: Radarr, Sonarr, and Plex only notice a file modified in place on their next scheduled scan. Set `NotifyOptions` to tell them right after a run.
+
+After the `process` and `monitor` commands finish processing, the modified files are sent to the configured services:
+
+- Radarr gets one `RescanMovie` command per movie, and Sonarr one `RescanSeries` command per series, found by listing the library once and matching the longest library folder that contains the file.
+- Plex gets one partial library scan per folder of a modified file, in the library section that contains the folder.
+- Commands are sent without waiting for the rescan to finish.
+- A service is only called when its `Url` is set, without `NotifyOptions` nothing is called.
+- An unreachable service, or an error answer, is logged as a warning, and does not change the processing result or the exit code.
+- The API key and token are sent in request headers and are never logged.
+- `PathMappings` convert the path as PlexCleaner sees it (`From`) to the path as the service sees it (`To`), e.g. when running in Docker with different mounts. Prefixes match on whole folder names, the longest `From` wins, and a file that matches no mapping is skipped. Without mappings the paths are used as they are.
+
+```json
+"NotifyOptions": {
+  "Radarr": {
+    "Url": "http://radarr:7878",
+    "ApiKey": "<API key from Radarr Settings, General>",
+    "PathMappings": [ { "From": "/media/movies", "To": "/movies" } ]
+  },
+  "Sonarr": {
+    "Url": "http://sonarr:8989",
+    "ApiKey": "<API key>",
+    "PathMappings": [ { "From": "/media/tv", "To": "/tv" } ]
+  },
+  "Plex": {
+    "Url": "http://plex:32400",
+    "Token": "<Plex token>",
+    "PathMappings": [ { "From": "/media", "To": "/library" } ]
+  }
+}
+```
 
 ## Usage
 

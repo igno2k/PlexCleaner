@@ -237,6 +237,11 @@ public record ConfigFileJsonSchema5 : ConfigFileJsonSchema4
     [JsonPropertyOrder(2)]
     public new ProcessOptions5 ProcessOptions { get; set; } = new();
 
+    // v5 : Added
+    // Optional, not required by older schema versions
+    [JsonPropertyOrder(5)]
+    public NotifyOptions NotifyOptions { get; set; } = new();
+
     // The older versions were upgraded to v4 by the base class
     private void Upgrade()
     {
@@ -258,7 +263,8 @@ public record ConfigFileJsonSchema5 : ConfigFileJsonSchema4
         ToolsOptions.VerifyValues()
         && ConvertOptions.VerifyValues()
         && ProcessOptions.VerifyValues()
-        && VerifyOptions.VerifyValues();
+        && VerifyOptions.VerifyValues()
+        && NotifyOptions.VerifyValues();
 
     public static void WriteDefaultsToFile(string path)
     {
