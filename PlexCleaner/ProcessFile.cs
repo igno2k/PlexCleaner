@@ -1369,6 +1369,19 @@ public class ProcessFile
         Log.Information("Removing duplicate tracks : {FileName}", FileInfo.FullName);
         selectMediaProps.WriteLine("Keep", "Remove");
 
+        // Kept audio tracks taking over the Default flag, as the position among the kept audio tracks
+        List<AudioProps> keepAudioList =
+        [
+            .. selectMediaProps.Selected.Audio.OrderBy(item => item.Number),
+        ];
+        List<int> defaultIndexList = Program.Config.ProcessOptions.RemoveDuplicateDefaultAudioTracks
+            ?
+            [
+                .. FindDefaultAudioTransfers(selectMediaProps)
+                    .Select(item => keepAudioList.IndexOf(item)),
+            ]
+            : [];
+
         // ReMux and only keep the specified tracks
         if (!Convert.ReMuxToMkv(FileInfo.FullName, selectMediaProps, out string outputName))
         {
@@ -1379,7 +1392,23 @@ public class ProcessFile
         // Refresh
         modified = true;
         _sidecarFile.State |= SidecarFile.StatesType.ReMuxed;
-        return Refresh(outputName);
+        if (!Refresh(outputName))
+        {
+            return false;
+        }
+
+        // A lone audio track needs no Default flag
+        if (defaultIndexList.Count == 0 || MkvMergeProps.Audio.Count < 2)
+        {
+            return true;
+        }
+
+        // Set the Default flag using MkvPropEdit, the remuxed audio tracks keep their order
+        Log.Information("Moving Default flag to kept audio tracks : {FileName}", FileInfo.FullName);
+        defaultIndexList.ForEach(index =>
+            MkvMergeProps.Audio[index].Flags |= TrackProps.FlagsType.Default
+        );
+        return Tools.MkvPropEdit.SetTrackFlags(FileInfo.FullName, MkvMergeProps) && Refresh(true);
     }
 
     private bool FindInterlacedTracks(
@@ -3211,14 +3240,12 @@ public class ProcessFile
             );
             if (audioTrackList.Count > 1)
             {
-                AudioProps audioProps = FindPreferredAudio(audioTrackList);
+                AudioProps audioProps = FindBestAudio(audioTrackList);
                 selectMediaProps.Move(audioProps, true);
             }
 
             // Keep all tracks with flags
-            List<TrackProps> trackFlagList = trackLanguageList.FindAll(item =>
-                item.Flags != TrackProps.FlagsType.None
-            );
+            List<TrackProps> trackFlagList = trackLanguageList.FindAll(IsFlagProtected);
             selectMediaProps.Move(trackFlagList, true);
 
             // Keep one non-flag track
@@ -3231,11 +3258,11 @@ public class ProcessFile
                 selectMediaProps.Move(videoNotFlagList.First(), true);
             }
             List<TrackProps> audioNotFlagList = trackLanguageList.FindAll(item =>
-                item.Flags == TrackProps.FlagsType.None && item.GetType() == typeof(AudioProps)
+                !IsFlagProtected(item) && item.GetType() == typeof(AudioProps)
             );
             if (audioNotFlagList.Count > 0)
             {
-                selectMediaProps.Move(FindPreferredAudio(audioNotFlagList), true);
+                selectMediaProps.Move(FindBestAudio(audioNotFlagList), true);
             }
             List<TrackProps> subtitleNotFlagList = trackLanguageList.FindAll(item =>
                 item.Flags == TrackProps.FlagsType.None && item.GetType() == typeof(SubtitleProps)
@@ -3258,6 +3285,34 @@ public class ProcessFile
         selectMediaProps.SetState(TrackProps.StateType.Keep, TrackProps.StateType.Remove);
         return selectMediaProps;
     }
+
+    private static bool IsFlagProtected(TrackProps trackProps) =>
+        // Optionally the Default flag alone does not protect an audio track from being a duplicate
+        trackProps.Flags != TrackProps.FlagsType.None
+        && !(
+            Program.Config.ProcessOptions.RemoveDuplicateDefaultAudioTracks
+            && trackProps is AudioProps
+            && trackProps.Flags == TrackProps.FlagsType.Default
+        );
+
+    // Select the kept audio tracks that take over the Default flag of a removed track in their language
+    internal static List<AudioProps> FindDefaultAudioTransfers(SelectMediaProps selectMediaProps) =>
+        [
+            .. selectMediaProps
+                .NotSelected.Audio.Where(item => item.Flags.HasFlag(TrackProps.FlagsType.Default))
+                .Select(item => item.LanguageIetf)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(language =>
+                    selectMediaProps.Selected.Audio.FindAll(item =>
+                        language.Equals(item.LanguageIetf, StringComparison.OrdinalIgnoreCase)
+                    )
+                )
+                .Where(keepList =>
+                    keepList.Count > 0
+                    && !keepList.Any(item => item.Flags.HasFlag(TrackProps.FlagsType.Default))
+                )
+                .Select(FindBestAudio),
+        ];
 
     public SelectMediaProps FindUnwantedLanguageTracks()
     {
@@ -3320,6 +3375,15 @@ public class ProcessFile
         // NotSelected is Remove
         selectMediaProps.SetState(TrackProps.StateType.Keep, TrackProps.StateType.Remove);
         return selectMediaProps;
+    }
+
+    // Prefer the most channels, so a track is never removed in favor of one with fewer channels
+    // Unknown channels are 0, then the preferred audio format decides
+    private static AudioProps FindBestAudio(IEnumerable<TrackProps> trackInfoList)
+    {
+        List<AudioProps> audioPropsList = [.. trackInfoList.OfType<AudioProps>()];
+        int channels = audioPropsList.Max(item => item.Channels);
+        return FindPreferredAudio(audioPropsList.Where(item => item.Channels == channels));
     }
 
     private static AudioProps FindPreferredAudio(IEnumerable<TrackProps> trackInfoList)

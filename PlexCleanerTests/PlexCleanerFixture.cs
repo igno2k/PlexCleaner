@@ -9,7 +9,7 @@ using Serilog.Debugging;
 using Serilog.Events;
 using Serilog.Sinks.SystemConsole.Themes;
 using Xunit;
-using ConfigFileJsonSchema = PlexCleaner.ConfigFileJsonSchema4;
+using ConfigFileJsonSchema = PlexCleaner.ConfigFileJsonSchema5;
 
 [assembly: AssemblyFixture(typeof(PlexCleanerFixture))]
 

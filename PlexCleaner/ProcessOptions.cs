@@ -475,3 +475,28 @@ public record ProcessOptions4 : ProcessOptions3
         return true;
     }
 }
+
+// v5
+public record ProcessOptions5 : ProcessOptions4
+{
+    protected new const int Version = 5;
+
+    public ProcessOptions5() { }
+
+    public ProcessOptions5(ProcessOptions1 processOptions1)
+        : base(processOptions1) { }
+
+    public ProcessOptions5(ProcessOptions2 processOptions2)
+        : base(processOptions2) { }
+
+    public ProcessOptions5(ProcessOptions3 processOptions3)
+        : base(processOptions3) { }
+
+    public ProcessOptions5(ProcessOptions4 processOptions4)
+        : base(processOptions4) { }
+
+    // v5 : Added
+    // Only effective with RemoveDuplicateTracks, the Default flag alone no longer protects a duplicate audio track
+    [JsonRequired]
+    public bool RemoveDuplicateDefaultAudioTracks { get; set; }
+}

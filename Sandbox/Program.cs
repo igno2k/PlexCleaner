@@ -7,7 +7,7 @@ using Serilog;
 using Serilog.Debugging;
 using Serilog.Events;
 using Serilog.Sinks.SystemConsole.Themes;
-using ConfigFileJsonSchema = PlexCleaner.ConfigFileJsonSchema4;
+using ConfigFileJsonSchema = PlexCleaner.ConfigFileJsonSchema5;
 
 namespace Sandbox;
 

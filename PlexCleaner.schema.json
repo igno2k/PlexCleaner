@@ -43,6 +43,9 @@
     "ProcessOptions": {
       "type": "object",
       "properties": {
+        "RemoveDuplicateDefaultAudioTracks": {
+          "type": "boolean"
+        },
         "FileIgnoreMasks": {
           "type": "array",
           "items": {
@@ -191,6 +194,7 @@
         }
       },
       "required": [
+        "RemoveDuplicateDefaultAudioTracks",
         "FileIgnoreMasks",
         "KeepOriginalLanguage",
         "RemoveClosedCaptions",

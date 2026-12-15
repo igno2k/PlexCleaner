@@ -102,6 +102,9 @@ public class MkvToolJsonSchema
         [JsonPropertyName("language_ietf")]
         public string LanguageIetf { get; set; } = string.Empty;
 
+        [JsonPropertyName("audio_channels")]
+        public int AudioChannels { get; set; }
+
         [JsonPropertyName("forced_track")]
         public bool Forced { get; set; }
 

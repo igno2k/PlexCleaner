@@ -498,6 +498,11 @@ Quick configuration examples for common use cases. Edit your `PlexCleaner.json` 
 
 **Remove Duplicate Audio Tracks and Keep the Best Quality:**
 
+Of the duplicate audio tracks the track with the most channels is kept, then `PreferredAudioFormats` selects the format.
+Tracks with flags such as Forced or Commentary are always kept.
+By default a track flagged only as Default is kept too.
+Set `RemoveDuplicateDefaultAudioTracks` to treat the Default flag like no flag, the Default flag then moves to the kept audio track of the same language.
+
 ```json
 "ProcessOptions": {
   "RemoveDuplicateTracks": true,
@@ -694,7 +699,7 @@ Refer to [PlexCleaner.defaults.json](PlexCleaner.defaults.json) for complete con
 - Remove tracks with unwanted languages.
   - `KeepLanguages`, `KeepOriginalLanguage`, `RemoveUnwantedLanguageTracks`
 - Remove duplicate tracks (same type and language, keep best quality).
-  - `RemoveDuplicateTracks`, `PreferredAudioFormats`
+  - `RemoveDuplicateTracks`, `RemoveDuplicateDefaultAudioTracks`, `PreferredAudioFormats`
 
 **5. Video Processing:**
 

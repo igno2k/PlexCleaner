@@ -116,6 +116,9 @@ public class FfMpegToolJsonSchema
         [JsonPropertyName("level")]
         public int Level { get; set; }
 
+        [JsonPropertyName("channels")]
+        public int Channels { get; set; }
+
         [JsonPropertyName("field_order")]
         public string FieldOrder { get; set; } = string.Empty;
 

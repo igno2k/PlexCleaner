@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/ptr727/PlexCleaner/main/PlexCleaner.schema.json",
-  "SchemaVersion": 4,
+  "SchemaVersion": 5,
   "ToolsOptions": {
     // Use system installed tools or tools directory
     "UseSystem": false,
@@ -136,8 +136,11 @@
     // Remove tracks if track language is not in KeepLanguages
     "RemoveUnwantedLanguageTracks": false,
     // Remove duplicate tracks of the same type, language, and attributes
-    // Audio tracks will use PreferredAudioFormats to select the preferred audio track
+    // Audio tracks keep the track with the most channels, then PreferredAudioFormats selects the preferred audio track
     "RemoveDuplicateTracks": false,
+    // With RemoveDuplicateTracks, an audio track flagged only as Default is not protected from removal as a duplicate
+    // The Default flag is moved to the kept audio track of the same language
+    "RemoveDuplicateDefaultAudioTracks": false,
     // Remove tags, titles, and attachments
     "RemoveTags": true,
     // Speedup re-processing by caching state in sidecar files

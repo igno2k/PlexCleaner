@@ -1,6 +1,6 @@
 using PlexCleaner;
 using Xunit;
-using ConfigFileJsonSchema = PlexCleaner.ConfigFileJsonSchema4;
+using ConfigFileJsonSchema = PlexCleaner.ConfigFileJsonSchema5;
 
 namespace PlexCleanerTests;
 
@@ -10,7 +10,8 @@ public class ConfigFileTests(PlexCleanerFixture assemblyFixture) : SamplesFixtur
     [InlineData("PlexCleaner.v1.json", ConfigFileJsonSchema1.Version)]
     [InlineData("PlexCleaner.v2.json", ConfigFileJsonSchema2.Version)]
     [InlineData("PlexCleaner.v3.json", ConfigFileJsonSchema3.Version)]
-    [InlineData("PlexCleaner.v4.json", ConfigFileJsonSchema.Version)]
+    [InlineData("PlexCleaner.v4.json", ConfigFileJsonSchema4.Version)]
+    [InlineData("PlexCleaner.v5.json", ConfigFileJsonSchema.Version)]
     public void Open_Old_Schema_Open(string fileName, int expectedDeserializedVersion)
     {
         // Deserialize
@@ -49,13 +50,20 @@ public class ConfigFileTests(PlexCleanerFixture assemblyFixture) : SamplesFixtur
             configFileJsonSchema.ProcessOptions.FileIgnoreList
         );
         Assert.Equal(100000000, configFileJsonSchema.VerifyOptions.MaximumBitrate);
+
+        // New settings are off in older schemas
+        Assert.Equal(
+            fileName == "PlexCleaner.v5.json",
+            configFileJsonSchema.ProcessOptions.RemoveDuplicateDefaultAudioTracks
+        );
     }
 
     [Theory]
     [InlineData("PlexCleaner.v1.json", ConfigFileJsonSchema1.Version)]
     [InlineData("PlexCleaner.v2.json", ConfigFileJsonSchema2.Version)]
     [InlineData("PlexCleaner.v3.json", ConfigFileJsonSchema3.Version)]
-    [InlineData("PlexCleaner.v4.json", ConfigFileJsonSchema.Version)]
+    [InlineData("PlexCleaner.v4.json", ConfigFileJsonSchema4.Version)]
+    [InlineData("PlexCleaner.v5.json", ConfigFileJsonSchema.Version)]
     public void Open_Old_Schema_Upgrade(string fileName, int expectedDeserializedVersion)
     {
         // Load config file schema and upgrade on disk

@@ -117,7 +117,7 @@ public record ConfigFileJsonSchema4 : ConfigFileJsonSchema3
     public new const int Version = 4;
 
     [JsonIgnore]
-    public int DeserializedVersion { get; private set; } = Version;
+    public int DeserializedVersion { get; protected set; } = Version;
 
     public ConfigFileJsonSchema4() { }
 
@@ -131,8 +131,9 @@ public record ConfigFileJsonSchema4 : ConfigFileJsonSchema3
         : base(configFileJsonSchema3) => Upgrade(ConfigFileJsonSchema3.Version);
 
     // v4 : Added
-    [JsonRequired]
-    [JsonPropertyOrder(2)]
+    // v5 : Replaced with ProcessOptions5
+    [Obsolete("Replaced with ProcessOptions5 in v5.")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWriting)]
     public new ProcessOptions4 ProcessOptions { get; set; } = new();
 
     // v4 : Added
@@ -205,6 +206,44 @@ public record ConfigFileJsonSchema4 : ConfigFileJsonSchema3
         // Set schema version to current and save original version
         SchemaVersion = Version;
         DeserializedVersion = version;
+    }
+}
+
+// v5
+public record ConfigFileJsonSchema5 : ConfigFileJsonSchema4
+{
+    public new const int Version = 5;
+
+    public ConfigFileJsonSchema5() => DeserializedVersion = Version;
+
+    public ConfigFileJsonSchema5(ConfigFileJsonSchema1 configFileJsonSchema1)
+        : base(configFileJsonSchema1) => Upgrade();
+
+    public ConfigFileJsonSchema5(ConfigFileJsonSchema2 configFileJsonSchema2)
+        : base(configFileJsonSchema2) => Upgrade();
+
+    public ConfigFileJsonSchema5(ConfigFileJsonSchema3 configFileJsonSchema3)
+        : base(configFileJsonSchema3) => Upgrade();
+
+    public ConfigFileJsonSchema5(ConfigFileJsonSchema4 configFileJsonSchema4)
+        : base(configFileJsonSchema4)
+    {
+        Upgrade();
+        DeserializedVersion = ConfigFileJsonSchema4.Version;
+    }
+
+    // v5 : Added
+    [JsonRequired]
+    [JsonPropertyOrder(2)]
+    public new ProcessOptions5 ProcessOptions { get; set; } = new();
+
+    // The older versions were upgraded to v4 by the base class
+    private void Upgrade()
+    {
+#pragma warning disable CS0618 // Type or member is obsolete
+        ProcessOptions = new ProcessOptions5(((ConfigFileJsonSchema4)this).ProcessOptions);
+#pragma warning restore CS0618 // Type or member is obsolete
+        SchemaVersion = Version;
     }
 
     public void SetDefaults()
@@ -301,12 +340,18 @@ public record ConfigFileJsonSchema4 : ConfigFileJsonSchema3
                     ConfigFileJsonContext.Default.ConfigFileJsonSchema3
                 ) ?? throw new JsonException("Failed to deserialize ConfigFileJsonSchema3");
                 return new ConfigFileJsonSchema(configFileJsonSchema3);
-            case Version:
-                ConfigFileJsonSchema configFileJsonSchema4 = JsonSerializer.Deserialize(
+            case ConfigFileJsonSchema4.Version:
+                ConfigFileJsonSchema4 configFileJsonSchema4 = JsonSerializer.Deserialize(
                     json,
                     ConfigFileJsonContext.Default.ConfigFileJsonSchema4
                 ) ?? throw new JsonException("Failed to deserialize ConfigFileJsonSchema4");
-                return configFileJsonSchema4;
+                return new ConfigFileJsonSchema(configFileJsonSchema4);
+            case Version:
+                ConfigFileJsonSchema configFileJsonSchema5 = JsonSerializer.Deserialize(
+                    json,
+                    ConfigFileJsonContext.Default.ConfigFileJsonSchema5
+                ) ?? throw new JsonException("Failed to deserialize ConfigFileJsonSchema5");
+                return configFileJsonSchema5;
             default:
                 throw new NotSupportedException(
                     $"Unsupported schema version: {configFileJsonSchemaBase.SchemaVersion}"
@@ -359,5 +404,6 @@ public record ConfigFileJsonSchema4 : ConfigFileJsonSchema3
 [JsonSerializable(typeof(ConfigFileJsonSchema1))]
 [JsonSerializable(typeof(ConfigFileJsonSchema2))]
 [JsonSerializable(typeof(ConfigFileJsonSchema3))]
+[JsonSerializable(typeof(ConfigFileJsonSchema4))]
 [JsonSerializable(typeof(ConfigFileJsonSchema))]
 internal partial class ConfigFileJsonContext : JsonSerializerContext;
