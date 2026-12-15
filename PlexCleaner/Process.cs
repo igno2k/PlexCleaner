@@ -617,11 +617,9 @@ public static class Process
         writeFailed = !FinishProcessing(resultsJson);
 
         // Tell Radarr, Sonarr, and Plex about modified files, a failure is only a warning
-        ModifiedFileNotifier.NotifyModified([
-            .. resultsJson
-                .Results.Results.Where(item => item.Modified)
-                .Select(item => item.NewFileName),
-        ]);
+        ModifiedFileNotifier.NotifyModified(
+            ModifiedFileNotifier.SelectModified(resultsJson.Results.Results)
+        );
         return ret;
     }
 

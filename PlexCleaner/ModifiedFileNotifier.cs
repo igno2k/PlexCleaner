@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -6,27 +7,61 @@ namespace PlexCleaner;
 // Tell Radarr, Sonarr, and Plex about files that were modified in place
 // One list call per service, one command per movie, series, or folder, sent without waiting for the result
 // A failing service is a warning only, and no key or token is logged
-public sealed class ModifiedFileNotifier(NotifyOptions options, HttpMessageHandler? handler = null)
-    : IDisposable
+public sealed class ModifiedFileNotifier(
+    NotifyOptions options,
+    HttpMessageHandler? handler = null,
+    TimeSpan? deadline = null,
+    CancellationToken cancellationToken = default
+) : IDisposable
 {
+    // The whole notification step is capped, so slow services cannot hold the run
+    private static readonly TimeSpan s_defaultDeadline = TimeSpan.FromSeconds(60);
+
     private static readonly char[] s_separators = ['/', '\\'];
-    private readonly HttpClient _httpClient = new(handler ?? new HttpClientHandler())
+
+    // Redirects are never followed, a redirect would turn a command into a GET and forward the key
+    private readonly HttpClient _httpClient = new(
+        handler ?? new HttpClientHandler { AllowAutoRedirect = false }
+    )
     {
         Timeout = TimeSpan.FromSeconds(30),
     };
 
+    private CancellationToken _token;
+    private int _planned;
+    private int _attempted;
+
     public void Dispose() => _httpClient.Dispose();
 
-    // Called after a processing run, does nothing and creates nothing when not configured
-    public static void NotifyModified(IReadOnlyCollection<string> files)
+    // The modified files of a processing run, by their new file name
+    internal static List<string> SelectModified(
+        IEnumerable<ProcessResultJsonSchema.ProcessResult> results
+    ) => [.. results.Where(item => item.Modified).Select(item => item.NewFileName)];
+
+    // Called after a processing run, does nothing and creates nothing when not configured or cancelled
+    public static void NotifyModified(IReadOnlyCollection<string> files) =>
+        NotifyModified(
+            files,
+            Program.Config.NotifyOptions,
+            s_defaultDeadline,
+            null,
+            Program.CancelToken()
+        );
+
+    internal static void NotifyModified(
+        IReadOnlyCollection<string> files,
+        NotifyOptions options,
+        TimeSpan deadline,
+        HttpMessageHandler? handler,
+        CancellationToken cancellationToken
+    )
     {
-        NotifyOptions options = Program.Config.NotifyOptions;
-        if (!options.IsEnabled || files.Count == 0)
+        if (!options.IsEnabled || files.Count == 0 || cancellationToken.IsCancellationRequested)
         {
             return;
         }
 
-        using ModifiedFileNotifier notifier = new(options);
+        using ModifiedFileNotifier notifier = new(options, handler, deadline, cancellationToken);
         notifier.Notify(files);
     }
 
@@ -37,7 +72,32 @@ public sealed class ModifiedFileNotifier(NotifyOptions options, HttpMessageHandl
         {
             return;
         }
-        NotifyAsync(fileList).GetAwaiter().GetResult();
+
+        // One overall deadline, and the program cancel token
+        using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken
+        );
+        source.CancelAfter(deadline ?? s_defaultDeadline);
+        _token = source.Token;
+        try
+        {
+            NotifyAsync(fileList).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                Log.Information("Notification cancelled");
+            }
+            else
+            {
+                Log.Warning(
+                    "Notification deadline of {Seconds} s reached, {Commands} planned commands were not sent",
+                    (deadline ?? s_defaultDeadline).TotalSeconds,
+                    _planned - _attempted
+                );
+            }
+        }
     }
 
     public async Task NotifyAsync(IReadOnlyCollection<string> files)
@@ -67,17 +127,22 @@ public sealed class ModifiedFileNotifier(NotifyOptions options, HttpMessageHandl
         }
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+    [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "A notification must never fail the run, every failure is logged as a warning."
     )]
-    private static async Task RunServiceAsync(string service, string secret, Func<Task> notify)
+    private async Task RunServiceAsync(string service, string secret, Func<Task> notify)
     {
         // Never fail the run, and never log the key or token
         try
         {
             await notify();
+        }
+        catch (OperationCanceledException) when (_token.IsCancellationRequested)
+        {
+            // Deadline or program cancel, handled by the caller
+            throw;
         }
         catch (Exception e)
         {
@@ -116,13 +181,19 @@ public sealed class ModifiedFileNotifier(NotifyOptions options, HttpMessageHandl
             return;
         }
         List<(string[] Path, int Id)> items = [];
+        int skipped = 0;
         foreach (JsonNode? node in JsonNode.Parse(listJson)?.AsArray() ?? [])
         {
-            if ((string?)node?["path"] is { Length: > 0 } path && (int?)node["id"] is { } id)
+            if (TryGetString(node, "path", out string? path) && TryGetInt(node, "id", out int id))
             {
                 items.Add((Segments(path), id));
             }
+            else
+            {
+                skipped++;
+            }
         }
+        LogSkipped(service, skipped);
 
         // Find the owner of each file, one command per owner
         SortedSet<int> ids = [];
@@ -134,9 +205,18 @@ public sealed class ModifiedFileNotifier(NotifyOptions options, HttpMessageHandl
                 Log.Information("{Service} has no path mapping for : {FileName}", service, file);
                 continue;
             }
-            if (FindLongestPrefix(items, Segments(mapped)) is { } owner)
+            if (FindLongestPrefix(items, Segments(mapped), out bool ambiguous) is { } owner)
             {
                 _ = ids.Add(owner.Id);
+            }
+            else if (ambiguous)
+            {
+                Log.Warning(
+                    "{Service} has {List} folders that differ only by case, skipped : {FileName}",
+                    service,
+                    listName,
+                    file
+                );
             }
             else
             {
@@ -150,19 +230,20 @@ public sealed class ModifiedFileNotifier(NotifyOptions options, HttpMessageHandl
         }
 
         // Send without waiting for the command to complete
+        _planned += ids.Count;
         foreach (int id in ids)
         {
             string body = new JsonObject { ["name"] = commandName, [idName] = id }.ToJsonString();
-            if (
-                await SendAsync(
-                    service,
-                    HttpMethod.Post,
-                    $"{BaseUrl(serviceOptions)}/api/v3/command",
-                    "X-Api-Key",
-                    serviceOptions.ApiKey,
-                    body
-                ) != null
-            )
+            string? answer = await SendAsync(
+                service,
+                HttpMethod.Post,
+                $"{BaseUrl(serviceOptions)}/api/v3/command",
+                "X-Api-Key",
+                serviceOptions.ApiKey,
+                body
+            );
+            _attempted++;
+            if (answer != null)
             {
                 Log.Information("Notified {Service} : {Command} : {Id}", service, commandName, id);
             }
@@ -186,6 +267,7 @@ public sealed class ModifiedFileNotifier(NotifyOptions options, HttpMessageHandl
             return;
         }
         List<(string[] Path, string Key)> sections = [];
+        int skipped = 0;
         foreach (
             JsonNode? section in JsonNode
                 .Parse(listJson)
@@ -193,18 +275,27 @@ public sealed class ModifiedFileNotifier(NotifyOptions options, HttpMessageHandl
                 ?? []
         )
         {
-            if ((string?)section?["key"] is not { Length: > 0 } key)
+            if (
+                !TryGetString(section, "key", out string? key)
+                || section?["Location"] is not JsonArray locations
+            )
             {
+                skipped++;
                 continue;
             }
-            foreach (JsonNode? location in section["Location"]?.AsArray() ?? [])
+            foreach (JsonNode? location in locations)
             {
-                if ((string?)location?["path"] is { Length: > 0 } path)
+                if (TryGetString(location, "path", out string? path))
                 {
                     sections.Add((Segments(path), key));
                 }
+                else
+                {
+                    skipped++;
+                }
             }
         }
+        LogSkipped("Plex", skipped);
 
         // One scan per section and folder
         SortedSet<(string Key, string Folder)> scans = [];
@@ -217,9 +308,16 @@ public sealed class ModifiedFileNotifier(NotifyOptions options, HttpMessageHandl
                 continue;
             }
             string folder = GetFolder(mapped);
-            if (FindLongestPrefix(sections, Segments(folder)) is { } section)
+            if (FindLongestPrefix(sections, Segments(folder), out bool ambiguous) is { } section)
             {
                 _ = scans.Add((section.Id, folder));
+            }
+            else if (ambiguous)
+            {
+                Log.Warning(
+                    "Plex has library folders that differ only by case, skipped : {FileName}",
+                    file
+                );
             }
             else
             {
@@ -227,18 +325,19 @@ public sealed class ModifiedFileNotifier(NotifyOptions options, HttpMessageHandl
             }
         }
 
+        _planned += scans.Count;
         foreach ((string key, string folder) in scans)
         {
-            if (
-                await SendAsync(
-                    "Plex",
-                    HttpMethod.Get,
-                    $"{baseUrl}/library/sections/{Uri.EscapeDataString(key)}/refresh?path={Uri.EscapeDataString(folder)}",
-                    "X-Plex-Token",
-                    options.Plex.Token,
-                    null
-                ) != null
-            )
+            string? answer = await SendAsync(
+                "Plex",
+                HttpMethod.Get,
+                $"{baseUrl}/library/sections/{Uri.EscapeDataString(key)}/refresh?path={Uri.EscapeDataString(folder)}",
+                "X-Plex-Token",
+                options.Plex.Token,
+                null
+            );
+            _attempted++;
+            if (answer != null)
             {
                 Log.Information("Notified Plex : section {Key} : {Folder}", key, folder);
             }
@@ -255,6 +354,7 @@ public sealed class ModifiedFileNotifier(NotifyOptions options, HttpMessageHandl
         string? jsonBody
     )
     {
+        _token.ThrowIfCancellationRequested();
         using HttpRequestMessage request = new(method, url);
         request.Headers.Add(secretHeader, secret);
         request.Headers.Add("Accept", "application/json");
@@ -263,7 +363,18 @@ public sealed class ModifiedFileNotifier(NotifyOptions options, HttpMessageHandl
             request.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
         }
 
-        using HttpResponseMessage response = await _httpClient.SendAsync(request);
+        using HttpResponseMessage response = await _httpClient.SendAsync(request, _token);
+        if ((int)response.StatusCode is >= 300 and < 400)
+        {
+            // Never follow, the key must not leave the configured host
+            Uri? location = response.Headers.Location;
+            Log.Warning(
+                "{Service} answered with a redirect to host {Host}, check the Url",
+                service,
+                location is { IsAbsoluteUri: true } ? location.Host : new Uri(url).Host
+            );
+            return null;
+        }
         if (!response.IsSuccessStatusCode)
         {
             Log.Warning(
@@ -275,7 +386,7 @@ public sealed class ModifiedFileNotifier(NotifyOptions options, HttpMessageHandl
             );
             return null;
         }
-        return await response.Content.ReadAsStringAsync();
+        return await response.Content.ReadAsStringAsync(_token);
     }
 
     private static string BaseUrl(NotifyServiceOptions serviceOptions) =>
@@ -289,24 +400,84 @@ public sealed class ModifiedFileNotifier(NotifyOptions options, HttpMessageHandl
         prefix.Length <= path.Length
         && prefix.SequenceEqual(path.Take(prefix.Length), StringComparer.OrdinalIgnoreCase);
 
-    // The item with the longest path that is a prefix of the file path
+    // Type safe reads, an item that does not fit is skipped by the caller
+    private static bool TryGetString(
+        JsonNode? node,
+        string name,
+        [NotNullWhen(true)] out string? value
+    )
+    {
+        value = null;
+        return node is JsonObject item
+            && item.TryGetPropertyValue(name, out JsonNode? child)
+            && child is JsonValue json
+            && json.TryGetValue(out value)
+            && !string.IsNullOrEmpty(value);
+    }
+
+    private static bool TryGetInt(JsonNode? node, string name, out int value)
+    {
+        value = 0;
+        return node is JsonObject item
+            && item.TryGetPropertyValue(name, out JsonNode? child)
+            && child is JsonValue json
+            && json.TryGetValue(out value);
+    }
+
+    private static void LogSkipped(string service, int skipped)
+    {
+        if (skipped > 0)
+        {
+            Log.Information(
+                "{Service} list items skipped as incomplete : {Count}",
+                service,
+                skipped
+            );
+        }
+    }
+
     internal static (string[] Path, T Id)? FindLongestPrefix<T>(
         IEnumerable<(string[] Path, T Id)> items,
         string[] path
+    ) => FindLongestPrefix(items, path, out _);
+
+    // The item with the longest path that is a prefix of the file path
+    // At that length an exact match wins, else a case-insensitive match must be unique, else ambiguous
+    internal static (string[] Path, T Id)? FindLongestPrefix<T>(
+        IEnumerable<(string[] Path, T Id)> items,
+        string[] path,
+        out bool ambiguous
     )
     {
-        (string[] Path, T Id)? best = null;
-        foreach ((string[] Path, T Id) item in items)
+        ambiguous = false;
+        List<(string[] Path, T Id)> matches =
+        [
+            .. items.Where(item => IsPathPrefix(item.Path, path)),
+        ];
+        if (matches.Count == 0)
         {
-            if (
-                IsPathPrefix(item.Path, path)
-                && (best == null || item.Path.Length > best.Value.Path.Length)
-            )
+            return null;
+        }
+        int longest = matches.Max(item => item.Path.Length);
+        List<(string[] Path, T Id)> best = [.. matches.Where(item => item.Path.Length == longest)];
+        foreach ((string[] Path, T Id) item in best)
+        {
+            if (item.Path.SequenceEqual(path.Take(longest), StringComparer.Ordinal))
             {
-                best = item;
+                return item;
             }
         }
-        return best;
+        if (
+            best.Count > 1
+            && best.Select(item => string.Join('/', item.Path))
+                .Distinct(StringComparer.Ordinal)
+                .Count() > 1
+        )
+        {
+            ambiguous = true;
+            return null;
+        }
+        return best[0];
     }
 
     // Map a path to the service view with the longest matching From prefix
