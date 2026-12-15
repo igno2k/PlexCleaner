@@ -46,6 +46,24 @@ public sealed class AudioOverrideTests : IDisposable
             .Should()
             .Be(expected);
 
+    [Theory]
+    [InlineData(3, "eac3 -b:a 640k")]
+    [InlineData(2, "aac -b:a 256k")]
+    [InlineData(1, "aac -b:a 256k")]
+    public void SelectAudio_ChannelBoundaries_AreInclusive(int channels, string expected)
+    {
+        Program.Config.ConvertOptions.FfMpegOptions.AudioOverrides =
+        [
+            new AudioOverride { MinChannels = 3, Audio = "eac3 -b:a 640k" },
+            new AudioOverride { MaxChannels = 2, Audio = "aac -b:a 256k" },
+        ];
+
+        _ = Program
+            .Config.ConvertOptions.FfMpegOptions.SelectAudio("en", channels)
+            .Should()
+            .Be(expected);
+    }
+
     [Fact]
     public void SelectAudio_NoOverrides_UsesAudio()
     {
@@ -137,6 +155,87 @@ public sealed class AudioOverrideTests : IDisposable
         FfMpeg.Tool.CreateTrackArgs(selectMediaProps, out _, out string outputMap);
 
         _ = outputMap.Should().Be("-c:a:0 eac3 -c:a:1 aac -ac:a:1 2 -b:a:1 128k");
+    }
+
+    [Fact]
+    public void CreateTrackArgs_ScopesAliasOptions()
+    {
+        Program.Config.ConvertOptions.FfMpegOptions.AudioOverrides =
+        [
+            new AudioOverride { MaxChannels = 2, Audio = "aac -ab 128k -af volume=2" },
+        ];
+        MediaProps props = new(MediaTool.ToolType.FfProbe, "test.mkv");
+        props.Audio.Add(
+            new AudioProps(props)
+            {
+                Id = 1,
+                Language = "eng",
+                Channels = 2,
+            }
+        );
+        props.Audio.Add(
+            new AudioProps(props)
+            {
+                Id = 2,
+                Language = "eng",
+                Channels = 2,
+            }
+        );
+
+        SelectMediaProps selectMediaProps = new(props, item => true);
+        selectMediaProps.SetState(TrackProps.StateType.Keep, TrackProps.StateType.Keep);
+        selectMediaProps.SetActions(TrackProps.ActionsType.ReEncode);
+
+        FfMpeg.Tool.CreateTrackArgs(selectMediaProps, out _, out string outputMap);
+
+        _ = outputMap
+            .Should()
+            .Be(
+                "-c:a:0 aac -b:a:0 128k -filter:a:0 volume=2 -c:a:1 aac -b:a:1 128k -filter:a:1 volume=2"
+            );
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void VerifyValues_RejectsEmptyAudio(string audio)
+    {
+        Program.Config.ConvertOptions.FfMpegOptions.AudioOverrides =
+        [
+            new AudioOverride { Audio = audio },
+        ];
+
+        _ = Program.Config.ConvertOptions.VerifyValues().Should().BeFalse();
+    }
+
+    [Fact]
+    public void VerifyValues_RejectsNullLanguages()
+    {
+        Program.Config.ConvertOptions.FfMpegOptions.AudioOverrides =
+        [
+            new AudioOverride { Languages = null!, Audio = "eac3" },
+        ];
+
+        _ = Program.Config.ConvertOptions.VerifyValues().Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(6, 2, false)]
+    [InlineData(2, 2, true)]
+    [InlineData(2, 6, true)]
+    public void VerifyValues_ChecksChannelRange(int min, int max, bool valid)
+    {
+        Program.Config.ConvertOptions.FfMpegOptions.AudioOverrides =
+        [
+            new AudioOverride
+            {
+                MinChannels = min,
+                MaxChannels = max,
+                Audio = "eac3",
+            },
+        ];
+
+        _ = Program.Config.ConvertOptions.VerifyValues().Should().Be(valid);
     }
 
     [Fact]

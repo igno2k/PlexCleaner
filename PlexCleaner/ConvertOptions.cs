@@ -176,10 +176,29 @@ public record ConvertOptions3 : ConvertOptions2
             Log.Error("ConvertOptions:FfMpegOptions Video and Audio values must be set");
             return false;
         }
-        if (FfMpegOptions.AudioOverrides.Any(item => string.IsNullOrEmpty(item.Audio)))
+        foreach (AudioOverride item in FfMpegOptions.AudioOverrides)
         {
-            Log.Error("ConvertOptions:FfMpegOptions AudioOverrides Audio values must be set");
-            return false;
+            if (string.IsNullOrWhiteSpace(item.Audio))
+            {
+                Log.Error("ConvertOptions:FfMpegOptions AudioOverrides Audio values must be set");
+                return false;
+            }
+            if (item.Languages == null)
+            {
+                Log.Error(
+                    "ConvertOptions:FfMpegOptions AudioOverrides Languages must be a list : {Audio}",
+                    item.Audio
+                );
+                return false;
+            }
+            if (item.MinChannels > item.MaxChannels)
+            {
+                Log.Error(
+                    "ConvertOptions:FfMpegOptions AudioOverrides MinChannels is greater than MaxChannels : {Audio}",
+                    item.Audio
+                );
+                return false;
+            }
         }
         if (
             string.IsNullOrEmpty(HandBrakeOptions.Video)

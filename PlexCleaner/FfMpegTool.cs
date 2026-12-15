@@ -309,8 +309,17 @@ public partial class FfMpeg
             // e.g. -b:a 640k is applied to all audio tracks, the last one wins, use -b:a:N
             return options.AudioOverrides.Count == 0
                 ? audio
-                : StreamOptionRegex().Replace(audio, $"-${{option}}:a:{audioIndex}");
+                : StreamOptionRegex()
+                    .Replace(
+                        AliasOptionRegex()
+                            .Replace(audio, item => item.Value == "-ab" ? "-b:a" : "-filter:a"),
+                        $"-${{option}}:a:{audioIndex}"
+                    );
         }
+
+        // The aliases -ab for -b:a and -af for -filter:a
+        [GeneratedRegex(@"(?<=^|\s)-(?:ab|af)(?=\s|$)")]
+        private static partial Regex AliasOptionRegex();
 
         [GeneratedRegex(@"(?<=^|\s)-(?:(?<option>\w+):a|(?<option>ac|ar))(?=\s|$)")]
         private static partial Regex StreamOptionRegex();
